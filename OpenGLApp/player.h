@@ -33,32 +33,40 @@ const char* selectImage() {
 	if (player.state == WALK_DOWN) {
 		if (player.frame == 0)
 			image = "player/down_1.png";
-		else 
+		else if (player.frame == 2)
 			image = "player/down_2.png";
+		else
+			image = "player/down_idle.png";
 	}
 
 	else if (player.state == WALK_UP) {
 		if (player.frame == 0)
 			image = "player/up_1.png";
-		else
+		else if (player.frame == 2)
 			image = "player/up_2.png";
+		else
+			image = "player/up_idle.png";
 	}
 
 	else if (player.state == WALK_RIGHT) {
 		if (player.frame == 0)
 			image = "player/right_1.png";
-		else
+		else if (player.frame == 2)
 			image = "player/right_2.png";
+		else
+			image = "player/right_idle.png";
 	}
 
 	else if (player.state == WALK_LEFT) {
 		if (player.frame == 0)
 			image = "player/left_1.png";
-		else
+		else if (player.frame == 2)
 			image = "player/left_2.png";
+		else
+			image = "player/left_idle.png";
 	}
 
-	else 
+	else
 	{
 		if (player.lastDirection == WALK_DOWN)
 			image = "player/down_idle.png";
@@ -66,7 +74,7 @@ const char* selectImage() {
 			image = "player/up_idle.png";
 		else if (player.lastDirection == WALK_LEFT)
 			image = "player/left_idle.png";
-		else 
+		else
 			image = "player/right_idle.png";
 	}
 
