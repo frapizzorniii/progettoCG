@@ -14,6 +14,8 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cstring>
+#include <vector>
+#include <algorithm>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow* window);
@@ -21,6 +23,10 @@ void processInput(GLFWwindow* window);
 // settings
 const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
+
+int fbWidth = SCR_WIDTH;
+int fbHeight = SCR_HEIGHT;
+float zoom = 2.0f;          
 
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
@@ -41,7 +47,7 @@ int main()
 
     // glfw window creation
     // --------------------
-    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "ProgettoCG", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "ItTakes3", NULL, NULL);
     if (window == NULL)
     {
         std::cout << "Failed to create GLFW window" << std::endl;
@@ -60,11 +66,10 @@ int main()
         return -1;
     }
 
-    int fbWidth, fbHeigh;
-    glfwGetFramebufferSize(window, &fbWidth, &fbHeigh);
-    glViewport(0, 0, fbWidth, fbHeigh);
+    glfwGetFramebufferSize(window, &fbWidth, &fbHeight);
+    glViewport(0, 0, fbWidth, fbHeight);
 
-    // build and compile our shader zprogram
+    // build and compile our shader program
     // ------------------------------------
     Shader ourShader("shader.vs", "shader.fs");
 
@@ -72,10 +77,10 @@ int main()
     // ------------------------------------------------------------------
     float vertices[] = {
         // positions          // texture coords
-         1.0f,  1.0f, 0.0f,   1.0f, 1.0f, // top right
-         1.0f, -1.0f, 0.0f,   1.0f, 0.0f, // bottom right
-        -1.0f, -1.0f, 0.0f,   0.0f, 0.0f, // bottom left
-        -1.0f,  1.0f, 0.0f,   0.0f, 1.0f  // top left 
+         1.0f, 0.0f, 0.0f,    1.0f, 1.0f, // top right
+         1.0f, 1.0f, 0.0f,    1.0f, 0.0f, // bottom right
+         0.0f, 1.0f, 0.0f,    0.0f, 0.0f, // bottom left
+         0.0f, 0.0f, 0.0f,    0.0f, 1.0f  // top left
     };
     unsigned int indices[] = {
         0, 1, 3, // first triangle
@@ -101,7 +106,7 @@ int main()
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
-    // load and create a texture 
+    // load and create a texture
     // -------------------------
     stbi_set_flip_vertically_on_load(true);
     int width, height, nrChannels;
@@ -121,7 +126,7 @@ int main()
 
 
     //parametri texture
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);	
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -129,7 +134,7 @@ int main()
     //creazione texture
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
-   
+
     stbi_image_free(data);
 
     ourShader.use();
@@ -140,15 +145,10 @@ int main()
 
     for (int i = 0; i < numObstacles; i++)
     {
-        float x = obstacles[i].x;
-        float y = obstacles[i].y;
-        float w = obstacles[i].width;
-        float h = obstacles[i].height;
-
-        float left = 2.0f * x / width - 1.0f;
-        float right = 2.0f * (x + w) / width - 1.0f;
-        float top = 1.0f - 2.0f * y / height;
-        float bottom = 1.0f - 2.0f * (y + h) / height;
+        float left = obstacles[i].x;
+        float right = obstacles[i].x + obstacles[i].width;
+        float top = obstacles[i].y;
+        float bottom = obstacles[i].y + obstacles[i].height;
 
         verticesBlock.insert(verticesBlock.end(), {
             right, top, 0.0f,
@@ -156,13 +156,13 @@ int main()
             left, bottom, 0.0f,
             left, top, 0.0f
             });
-        
+
         unsigned int k = i * 4;
 
         indicesBlock.insert(indicesBlock.end(),
             {
-                k, k+1, k+3,
-                k+1, k+2, k+3
+                k, k + 1, k + 3,
+                k + 1, k + 2, k + 3
             });
 
     }
@@ -191,7 +191,7 @@ int main()
     unsigned int texturePlayer;
 
     glGenTextures(1, &texturePlayer);
-    glBindTexture(GL_TEXTURE_2D, texturePlayer); 
+    glBindTexture(GL_TEXTURE_2D, texturePlayer);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -213,57 +213,10 @@ int main()
     glGenerateMipmap(GL_TEXTURE_2D);
     stbi_image_free(dataPlayer);
 
-    float w = 2.0f * player.width / width;
-    float h = 2.0f * player.height / height;
-
-    float verticesPlayer[] =
-    {
-        // Position       // Texture
-        w,    0.0f, 0.0f, 1.0f, 1.0f,
-        w,    -h,   0.0f, 1.0f, 0.0f,
-        0.0f, -h,   0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 1.0f
-    };
-
-    unsigned int indicesPlayer[] =
-    {
-        0, 1, 3,
-        1, 2, 3
-    };
-
-    unsigned int VAOPlayer, VBOPlayer, EBOPlayer;
-
-    glGenVertexArrays(1, &VAOPlayer);
-    glGenBuffers(1, &VBOPlayer);
-    glGenBuffers(1, &EBOPlayer);
-
-    glBindVertexArray(VAOPlayer);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBOPlayer);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(verticesPlayer), verticesPlayer, GL_STATIC_DRAW);
-
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBOPlayer);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indicesPlayer), indicesPlayer, GL_STATIC_DRAW);
-
-    // Position
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-        5 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-
-    // Texture
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
-        5 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-
-    glBindVertexArray(0);
-
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);          //trasparenza del perosnaggio 
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);          //trasparenza del personaggio
 
     lastFrame = static_cast<float>(glfwGetTime());
-
-    unsigned int transformLoc =
-        glGetUniformLocation(ourShader.ID, "transform");
 
     // render loop
     // -----------
@@ -278,17 +231,44 @@ int main()
         // Input
         processInput(window);
 
+        // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
+        player.x = std::min(std::max(player.x, 0.0f), (float)width - player.width);
+        player.y = std::min(std::max(player.y, 0.0f), (float)height - player.height);
+
+        // centro del player = centro della visuale
+        float camX = player.x + player.width / 2.0f;
+        float camY = player.y + player.height / 2.0f;
+
+        // meta' della porzione di mappa visibile (finestra / zoom)
+        float halfW = (fbWidth / zoom) / 2.0f;
+        float halfH = (fbHeight / zoom) / 2.0f;
+
+		// BLOCCO CAMERA (visuale non fuori dallo sfondo)
+        if (2.0f * halfW < width)
+            camX = std::min(std::max(camX, halfW), (float)width - halfW);
+        else
+            camX = width / 2.0f;     // finestra piu' larga della mappa: la centro
+
+        if (2.0f * halfH < height)
+            camY = std::min(std::max(camY, halfH), (float)height - halfH);
+        else
+            camY = height / 2.0f;    // finestra piu' alta della mappa: la centro
+
         // Render
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
+        // PROJECTION centrata sul player 
+        glm::mat4 projection = glm::ortho(camX - halfW, camX + halfW, camY + halfH, camY - halfH, -1.0f, 1.0f);
+
         ourShader.use();
+        ourShader.setMat4("projection", projection);
+        ourShader.setMat4("view", glm::mat4(1.0f)); 
 
         // RENDER SFONDO
-        glm::mat4 transform = glm::mat4(1.0f);
-
-        glUniformMatrix4fv(transformLoc, 1, GL_FALSE,
-            glm::value_ptr(transform));
+        glm::mat4 model = glm::mat4(1.0f);
+        model = glm::scale(model, glm::vec3((float)width, (float)height, 1.0f));
+        ourShader.setMat4("model", model);
 
         ourShader.setInt("isBlock", 0);
 
@@ -328,24 +308,18 @@ int main()
         }
 
 
-        // TRASLAZIONE PLAYER
-        float x = 2.0f * player.x / width - 1.0f;
-        float y = 1.0f - 2.0f * player.y / height;
-
-        transform = glm::mat4(1.0f);
-
-        transform = glm::translate(transform,
-            glm::vec3(x, y, 0.0f));
-
-        glUniformMatrix4fv(transformLoc, 1, GL_FALSE,
-            glm::value_ptr(transform));
+        // MODEL PLAYER
+        model = glm::mat4(1.0f);
+        model = glm::translate(model, glm::vec3(player.x, player.y, 0.0f));
+        model = glm::scale(model, glm::vec3(player.width, player.height, 1.0f));
+        ourShader.setMat4("model", model);
 
 
         // RENDER PLAYER
         ourShader.setInt("isBlock", 0);
 
         glBindTexture(GL_TEXTURE_2D, texturePlayer);
-        glBindVertexArray(VAOPlayer);
+        glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
 
@@ -429,7 +403,13 @@ void processInput(GLFWwindow* window)
 // ---------------------------------------------------------------------------------------------
 void framebuffer_size_callback(GLFWwindow* window, int width, int height)
 {
-    // make sure the viewport matches the new window dimensions; note that width and 
-    // height will be significantly larger than specified on retina displays.
+    // finestra ridotta a icona: dimensioni 0
+    if (width == 0 || height == 0)
+        return;
+
+    // aggiorna le globalin (finestra / zoom) 
+    fbWidth = width;
+    fbHeight = height;
+
     glViewport(0, 0, width, height);
 }
