@@ -19,9 +19,13 @@
 #include <vector>
 #include <algorithm>
 
+struct Rect { float x, y, w, h; };
+enum { ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT };
+
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow* window);
 void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h);
+bool pointInRect(float px, float py, const Rect& r);
 
 // settings
 const unsigned int SCR_WIDTH = 1280;
@@ -36,8 +40,13 @@ float lastFrame = 0.0f;
 
 float animationTime = 0.0f;
 
-int mapMode = 0;    // 0 = normal, 1 = map
-int M_pressed = 0;  // to activate map mode
+int mapMode = false;    // 0 = normal, 1 = map
+int M_pressed = false;  // to activate map mode
+
+// Camera globale (per ricordare la posizione)
+float camX = 0.0f;
+float camY = 0.0f;
+float mapCamSpeed = 300.0f;
 
 int main()
 {
@@ -196,14 +205,50 @@ int main()
         // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
         player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
         player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
-
-        // centro del player = centro della visuale
-        float camX = player.x + player.width / 2.0f;
-        float camY = player.y + player.height / 2.0f;
-
+        
         // meta' della porzione di mappa visibile (finestra / zoom)
         float halfW = (fbWidth / zoom) / 2.0f;
         float halfH = (fbHeight / zoom) / 2.0f;
+
+        // FRECCE
+        float S = 80.0f;    // lato della freccia 
+        float d = 2.0f;     // distanza dal bordo della finestra
+
+        Rect arrows[4];
+        arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
+        arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
+        arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
+        arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
+
+        // CAMERA
+        if (!mapMode)
+        {
+            // modalita' normale: la camera segue il centro del player
+            camX = player.x + player.width / 2.0f;
+            camY = player.y + player.height / 2.0f;
+        }
+        else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+        {
+            // modalita' mappa: tasto sinistro tenuto premuto sopra una freccia
+            double mx, my;
+            glfwGetCursorPos(window, &mx, &my);
+
+			// conversione coordinate da finestra a framebuffer (per lo zoom della finestra)
+            int winW, winH;
+            glfwGetWindowSize(window, &winW, &winH);
+            if (winW > 0 && winH > 0)
+            {
+                mx *= (double)fbWidth / winW;
+                my *= (double)fbHeight / winH;
+            }
+
+            float step = mapCamSpeed * deltaTime;
+
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_UP])) camY -= step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_DOWN])) camY += step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_LEFT])) camX -= step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_RIGHT])) camX += step;
+        }
 
 		// BLOCCO CAMERA (visuale non fuori dallo sfondo)
         if (2.0f * halfW < mapWidth)
@@ -241,13 +286,10 @@ int main()
 
         // FRECCE MAPPA (mapMode)
         if (mapMode) {
-            float S = 80.0f;    // lato della freccia 
-            float m = 2.0f;     // distanza dal bordo della finestra
-
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_up.png"), fbWidth / 2.0f - S / 2.0f, m, S, S);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_down.png"), fbWidth / 2.0f - S / 2.0f, fbHeight - m - S, S, S);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"),  m, fbHeight / 2.0f - S / 2.0f, S, S);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), fbWidth - m - S, fbHeight / 2.0f - S / 2.0f, S, S);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_up.png"), arrows[ARROW_UP].x, arrows[ARROW_UP].y, arrows[ARROW_UP].w, arrows[ARROW_UP].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_down.png"), arrows[ARROW_DOWN].x, arrows[ARROW_DOWN].y, arrows[ARROW_DOWN].w, arrows[ARROW_DOWN].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"), arrows[ARROW_LEFT].x, arrows[ARROW_LEFT].y, arrows[ARROW_LEFT].w, arrows[ARROW_LEFT].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), arrows[ARROW_RIGHT].x, arrows[ARROW_RIGHT].y, arrows[ARROW_RIGHT].w, arrows[ARROW_RIGHT].h);
         }
 
         glfwSwapBuffers(window);
@@ -287,6 +329,12 @@ void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, floa
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 }
 
+// pointInRect: true se il punto (px, py) sta dentro il rettangolo r
+bool pointInRect(float px, float py, const Rect& r)
+{
+    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+}
+
 // process all input: query GLFW whether relevant keys are pressed/released this frame and react accordingly
 // ---------------------------------------------------------------------------------------------------------
 void processInput(GLFWwindow* window)
@@ -301,7 +349,15 @@ void processInput(GLFWwindow* window)
 
     if (M_now && !M_pressed)  
         mapMode = !mapMode;
-    M_pressed = M_now;             
+    M_pressed = M_now;
+
+    // il personaggio non si muove quando si esplora la mappa
+    if (mapMode){
+        player.state = IDLE;
+        player.frame = 0;
+        animationTime = 0.0f;
+        return;
+    }
 
     if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
     {
