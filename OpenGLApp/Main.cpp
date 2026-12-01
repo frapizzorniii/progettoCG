@@ -124,7 +124,7 @@ int main()
     // -------------------------
     stbi_set_flip_vertically_on_load(true);
     int mapWidth, mapHeight;
-    unsigned int textureMap = loadTexture("sfondo_itTakesThree.png", &mapWidth, &mapHeight);
+    unsigned int textureMap = loadTexture("resources/textures/sfondo_itTakesThree.png", &mapWidth, &mapHeight);
     if (textureMap == 0)
     {
         glfwTerminate();
