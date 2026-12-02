@@ -38,6 +38,9 @@
     <ClInclude Include="stb_image.h">
       <Filter>File di intestazione</Filter>
     </ClInclude>
+    <ClInclude Include="player.h">
+      <Filter>File di intestazione</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="shader.vs">

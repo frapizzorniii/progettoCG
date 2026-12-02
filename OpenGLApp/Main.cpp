@@ -200,7 +200,7 @@ int main()
         lastFrame = currentFrame;
 
         // Input
-        processInput(window);
+        processInput(window, width, height);
 
         // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
         player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
@@ -210,15 +210,9 @@ int main()
         float halfW = (fbWidth / zoom) / 2.0f;
         float halfH = (fbHeight / zoom) / 2.0f;
 
-        // FRECCE
-        float S = 80.0f;    // lato della freccia 
-        float d = 2.0f;     // distanza dal bordo della finestra
 
-        Rect arrows[4];
-        arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
-        arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
-        arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
-        arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
+        // CAMBIO IMMAGINE PLAYER
+        const char* newImage = selectImage();
 
         // CAMERA
         if (!mapMode)
@@ -261,7 +255,7 @@ int main()
         else
             camY = mapHeight / 2.0f;    // finestra piu' alta della mappa: la centro
 
-        // WORLD (tutto ciò che sta sulla mappa)
+        // WORLD (tutto ciÃ² che sta sulla mappa)
         // -------------------------------------
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -279,7 +273,7 @@ int main()
         // PLAYER: la texture giusta per stato/frame, presa dalla cache
         drawQuad(ourShader, VAO, getTexture(selectImage()), player.x, player.y, player.width, player.height);
 
-        // HUD (ciò che resta fermo mentre la mappa scorre)
+        // HUD (ciÃ² che resta fermo mentre la mappa scorre)
 		// -------------------------------------------------
         glm::mat4 hudProjection = glm::ortho(0.0f, (float)fbWidth, (float)fbHeight, 0.0f, -1.0f, 1.0f);
         ourShader.setMat4("projection", hudProjection);
@@ -314,37 +308,18 @@ int main()
     return 0;
 }
 
-// drawQuad disegna il il quad come rettangolo con la texture data
-void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h)
-{
-    // model matrix che scala il quad a w x h e lo trasla in (x, y)
-    glm::mat4 model = glm::mat4(1.0f);
-    model = glm::translate(model, glm::vec3(x, y, 0.0f));
-    model = glm::scale(model, glm::vec3(w, h, 1.0f));
-    shader.setMat4("model", model);
-
-    // i vertici del quad sono colorati con la texture
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glBindVertexArray(VAO);
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-}
-
-// pointInRect: true se il punto (px, py) sta dentro il rettangolo r
-bool pointInRect(float px, float py, const Rect& r)
-{
-    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
-}
-
 // process all input: query GLFW whether relevant keys are pressed/released this frame and react accordingly
 // ---------------------------------------------------------------------------------------------------------
-void processInput(GLFWwindow* window)
+void processInput(GLFWwindow* window, int width, int height)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
     float velocity = player.speed * deltaTime;
+    float nextX = player.x;
+    float nextY = player.y;
 
-	// TASTO M per cambiare modalità mappa
+	// TASTO M per cambiare modalitÃ  mappa
     int M_now = (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS);
 
     if (M_now && !M_pressed)  
@@ -361,22 +336,22 @@ void processInput(GLFWwindow* window)
 
     if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
     {
-        player.y -= velocity;
+        nextY -= velocity;
         player.state = WALK_UP;
     }
     else if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
     {
-        player.y += velocity;
+        nextY += velocity;
         player.state = WALK_DOWN;
     }
     else if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
     {
-        player.x -= velocity;
+        nextX -= velocity;
         player.state = WALK_LEFT;
     }
     else if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
     {
-        player.x += velocity;
+        nextX += velocity;
         player.state = WALK_RIGHT;
     }
     else
@@ -387,6 +362,18 @@ void processInput(GLFWwindow* window)
     if (player.state != IDLE)
     {
         player.lastDirection = player.state;
+    }
+
+    Rectangle boxX = getPlayerFeetHitbox(nextX, player.y);
+    if (!checkCollision(boxX))
+    {
+        player.x = nextX;
+    }
+
+    Rectangle boxY = getPlayerFeetHitbox(player.x, nextY);
+    if (!checkCollision(boxY))
+    {
+        player.y = nextY;
     }
 
     if (player.state != IDLE)
