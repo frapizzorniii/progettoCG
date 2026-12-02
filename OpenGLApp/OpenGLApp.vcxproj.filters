@@ -38,7 +38,7 @@
     <ClInclude Include="collisionsBlock.h">
       <Filter>File di intestazione</Filter>
     </ClInclude>
-    <ClInclude Include="payer.h">
+    <ClInclude Include="player.h">
       <Filter>File di intestazione</Filter>
     </ClInclude>
   </ItemGroup>
