@@ -23,9 +23,10 @@ struct Rect { float x, y, w, h; };
 enum { ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT };
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
-void processInput(GLFWwindow* window);
+void processInput(GLFWwindow* window, int width, int height); 
 void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h);
 bool pointInRect(float px, float py, const Rect& r);
+Rectangle getPlayerFeetHitbox(float px, float py);
 
 // settings
 const unsigned int SCR_WIDTH = 1280;
@@ -200,7 +201,7 @@ int main()
         lastFrame = currentFrame;
 
         // Input
-        processInput(window, width, height);
+        processInput(window, fbWidth, fbHeight);
 
         // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
         player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
@@ -210,6 +211,15 @@ int main()
         float halfW = (fbWidth / zoom) / 2.0f;
         float halfH = (fbHeight / zoom) / 2.0f;
 
+        // FRECCE
+        float S = 80.0f;    // lato della freccia 
+        float d = 2.0f;     // distanza dal bordo della finestra
+
+        Rect arrows[4];
+        arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
+        arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
+        arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
+        arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
 
         // CAMBIO IMMAGINE PLAYER
         const char* newImage = selectImage();
@@ -273,6 +283,13 @@ int main()
         // PLAYER: la texture giusta per stato/frame, presa dalla cache
         drawQuad(ourShader, VAO, getTexture(selectImage()), player.x, player.y, player.width, player.height);
 
+        /*
+        // MOSTRARE BLOCCHI OSTACOLI
+        ourShader.setInt("isBlock", 1);
+        glBindVertexArray(VAOBlock);
+        glDrawElements(GL_TRIANGLES, indicesBlock.size(), GL_UNSIGNED_INT, 0);
+        */
+
         // HUD (ciò che resta fermo mentre la mappa scorre)
 		// -------------------------------------------------
         glm::mat4 hudProjection = glm::ortho(0.0f, (float)fbWidth, (float)fbHeight, 0.0f, -1.0f, 1.0f);
@@ -306,6 +323,38 @@ int main()
     // ------------------------------------------------------------------
     glfwTerminate();
     return 0;
+}
+
+
+// drawQuad disegna il il quad come rettangolo con la texture data
+void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h)
+{
+    // model matrix che scala il quad a w x h e lo trasla in (x, y)
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(x, y, 0.0f));
+    model = glm::scale(model, glm::vec3(w, h, 1.0f));
+    shader.setMat4("model", model);
+
+    // i vertici del quad sono colorati con la texture
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindVertexArray(VAO);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+}
+
+// pointInRect: true se il punto (px, py) sta dentro il rettangolo r
+bool pointInRect(float px, float py, const Rect& r)
+{
+    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+}
+
+Rectangle getPlayerFeetHitbox(float px, float py)
+{
+    Rectangle box;
+    box.x = px + (player.width - player.collisionWidth) / 2.0f;
+    box.y = py + (player.height - player.collisionHeight);
+    box.width = player.collisionWidth;
+    box.height = player.collisionHeight;
+    return box;
 }
 
 // process all input: query GLFW whether relevant keys are pressed/released this frame and react accordingly
