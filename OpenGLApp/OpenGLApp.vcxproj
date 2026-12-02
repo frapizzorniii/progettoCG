@@ -146,7 +146,7 @@
   <ItemGroup>
     <ClInclude Include="camera.h" />
     <ClInclude Include="collisionsBlock.h" />
-    <ClInclude Include="payer.h" />
+    <ClInclude Include="player.h" />
     <ClInclude Include="shader_s.h" />
     <ClInclude Include="stb_image.h" />
   </ItemGroup>

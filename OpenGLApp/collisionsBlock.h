@@ -67,20 +67,19 @@ const std::vector<Rectangle> obstacles =
 const int numObstacles = obstacles.size();
 
 
-/*
 
-inline bool checkCollision(Rectangle playe)
+
+inline bool checkCollision(Rectangle playerBox)
 {
-	for (int i = 0; i < numObstacles; i++)
-	{
-		if(player.x < obstacles[i].x + obstacles[i].width && 
-			player.x + player.width > obstacles[i].x  &&
-			player.y < obstacles[i].y + obstacles[i].height &&
-			player.y + player.height > obstacles[i].y)
-		{
-			return true;
-		}
-	}
-	return false;
+    for (int i = 0; i < numObstacles; i++)
+    {
+        if (playerBox.x < obstacles[i].x + obstacles[i].width &&
+            playerBox.x + playerBox.width > obstacles[i].x &&
+            playerBox.y < obstacles[i].y + obstacles[i].height &&
+            playerBox.y + playerBox.height > obstacles[i].y)
+        {
+            return true;
+        }
+    }
+    return false;
 }
-*/

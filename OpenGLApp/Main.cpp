@@ -16,7 +16,7 @@
 #include <cstring>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
-void processInput(GLFWwindow* window);
+void processInput(GLFWwindow* window, int width, int height);
 
 // settings
 const unsigned int SCR_WIDTH = 1280;
@@ -276,7 +276,7 @@ int main()
         lastFrame = currentFrame;
 
         // Input
-        processInput(window);
+        processInput(window, width, height);
 
         // Render
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
@@ -296,6 +296,13 @@ int main()
         glBindVertexArray(VAO);
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
+        /*
+        // MOSTRARE BLOCCHI OSTACOLI
+        ourShader.setInt("isBlock", 1);
+        glBindVertexArray(VAOBlock);
+        glDrawElements(GL_TRIANGLES, indicesBlock.size(), GL_UNSIGNED_INT, 0);
+        */
+        
 
         // CAMBIO IMMAGINE PLAYER
         const char* newImage = selectImage();
@@ -365,33 +372,45 @@ int main()
     return 0;
 }
 
+Rectangle getPlayerFeetHitbox(float px, float py)
+{
+    Rectangle box;
+    box.x = px + (player.width - player.collisionWidth) / 2.0f; 
+    box.y = py + (player.height - player.collisionHeight);
+    box.width = player.collisionWidth;
+    box.height = player.collisionHeight;
+    return box;
+}
+
 // process all input: query GLFW whether relevant keys are pressed/released this frame and react accordingly
 // ---------------------------------------------------------------------------------------------------------
-void processInput(GLFWwindow* window)
+void processInput(GLFWwindow* window, int width, int height)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
     float velocity = player.speed * deltaTime;
+    float nextX = player.x;
+    float nextY = player.y;
 
     if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
     {
-        player.y -= velocity;
+        nextY -= velocity;
         player.state = WALK_UP;
     }
     else if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS)
     {
-        player.y += velocity;
+        nextY += velocity;
         player.state = WALK_DOWN;
     }
     else if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS)
     {
-        player.x -= velocity;
+        nextX -= velocity;
         player.state = WALK_LEFT;
     }
     else if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS)
     {
-        player.x += velocity;
+        nextX += velocity;
         player.state = WALK_RIGHT;
     }
     else
@@ -402,6 +421,18 @@ void processInput(GLFWwindow* window)
     if (player.state != IDLE)
     {
         player.lastDirection = player.state;
+    }
+
+    Rectangle boxX = getPlayerFeetHitbox(nextX, player.y);
+    if (!checkCollision(boxX))
+    {
+        player.x = nextX;
+    }
+
+    Rectangle boxY = getPlayerFeetHitbox(player.x, nextY);
+    if (!checkCollision(boxY))
+    {
+        player.y = nextY;
     }
 
     if (player.state != IDLE)
