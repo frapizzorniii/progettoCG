@@ -186,6 +186,23 @@ int main()
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);          //trasparenza del personaggio
 
+    // carichiamo le texture prima di mostrarlo per evitare blocchi
+    getTexture("resources/textures/player/up_1.png");
+    getTexture("resources/textures/player/up_2.png");
+    getTexture("resources/textures/player/up_idle.png");
+
+    getTexture("resources/textures/player/down_1.png");
+    getTexture("resources/textures/player/down_2.png");
+    getTexture("resources/textures/player/down_idle.png");
+
+    getTexture("resources/textures/player/right_1.png");
+    getTexture("resources/textures/player/right_2.png");
+    getTexture("resources/textures/player/right_idle.png");
+
+    getTexture("resources/textures/player/left_1.png");
+    getTexture("resources/textures/player/left_2.png");
+    getTexture("resources/textures/player/left_idle.png");
+
     lastFrame = static_cast<float>(glfwGetTime());
 
     // render loop
@@ -433,9 +450,12 @@ void processInput(GLFWwindow* window, int width, int height)
         {
             if (player.frame == 0)
                 player.frame = 1;
-            else
+            else if (player.frame == 1)
+                player.frame = 2;
+            else if (player.frame == 2)
+                player.frame = 3;
+            else 
                 player.frame = 0;
-
             animationTime = 0.0f;
         }
     }
