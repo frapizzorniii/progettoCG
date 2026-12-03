@@ -2,6 +2,8 @@
 #include <GLFW/glfw3.h>
 
 #include "shader_s.h"
+#include "texture.h"
+#include "stb_image.h"
 #include "collisionsBlock.h"
 #include "player.h"
 
@@ -14,18 +16,38 @@
 #include <glm/gtc/type_ptr.hpp>
 
 #include <cstring>
+#include <vector>
+#include <algorithm>
+
+struct Rect { float x, y, w, h; };
+enum { ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT };
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
-void processInput(GLFWwindow* window, int width, int height);
+void processInput(GLFWwindow* window, int width, int height); 
+void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h);
+bool pointInRect(float px, float py, const Rect& r);
+Rectangle getPlayerFeetHitbox(float px, float py);
 
 // settings
 const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
 
+int fbWidth = SCR_WIDTH;
+int fbHeight = SCR_HEIGHT;
+float zoom = 2.0f;          
+
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
 
 float animationTime = 0.0f;
+
+int mapMode = false;    // 0 = normal, 1 = map
+int M_pressed = false;  // to activate map mode
+
+// Camera globale (per ricordare la posizione)
+float camX = 0.0f;
+float camY = 0.0f;
+float mapCamSpeed = 300.0f;
 
 int main()
 {
@@ -36,12 +58,11 @@ int main()
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 
     // glfw window creation
     // --------------------
-    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "Example_09", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "ItTakes3", NULL, NULL);
     if (window == NULL)
     {
         std::cout << "Failed to create GLFW window" << std::endl;
@@ -60,22 +81,21 @@ int main()
         return -1;
     }
 
-    int fbWidth, fbHeigh;
-    glfwGetFramebufferSize(window, &fbWidth, &fbHeigh);
-    glViewport(0, 0, fbWidth, fbHeigh);
+    glfwGetFramebufferSize(window, &fbWidth, &fbHeight);
+    glViewport(0, 0, fbWidth, fbHeight);
 
-    // build and compile our shader zprogram
+    // build and compile our shader program
     // ------------------------------------
     Shader ourShader("shader.vs", "shader.fs");
 
-    // set up vertex data (and buffer(s)) and configure vertex attributes
+    // set up vertex data (and buffer(s)) and configure vertex attributes 
     // ------------------------------------------------------------------
     float vertices[] = {
         // positions          // texture coords
-         1.0f,  1.0f, 0.0f,   1.0f, 1.0f, // top right
-         1.0f, -1.0f, 0.0f,   1.0f, 0.0f, // bottom right
-        -1.0f, -1.0f, 0.0f,   0.0f, 0.0f, // bottom left
-        -1.0f,  1.0f, 0.0f,   0.0f, 1.0f  // top left 
+         1.0f, 0.0f, 0.0f,    1.0f, 1.0f, // top right
+         1.0f, 1.0f, 0.0f,    1.0f, 0.0f, // bottom right
+         0.0f, 1.0f, 0.0f,    0.0f, 0.0f, // bottom left
+         0.0f, 0.0f, 0.0f,    0.0f, 1.0f  // top left
     };
     unsigned int indices[] = {
         0, 1, 3, // first triangle
@@ -101,54 +121,30 @@ int main()
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
 
-    // load and create a texture 
+    // load and create a TEXTURE 
     // -------------------------
     stbi_set_flip_vertically_on_load(true);
-    int width, height, nrChannels;
-
-    unsigned char* data = stbi_load("sfondo_itTakesThree.png", &width, &height, &nrChannels, 0);
-
-    if (data == NULL)
+    int mapWidth, mapHeight;
+    unsigned int textureMap = loadTexture("resources/textures/sfondo_itTakesThree.png", &mapWidth, &mapHeight);
+    if (textureMap == 0)
     {
-        std::cout << "Failed to load texture" << std::endl;
         glfwTerminate();
         return -1;
     }
 
-    unsigned int texture;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture); // all upcoming GL_TEXTURE_2D operations now have effect on this texture object
-
-
-    //parametri texture
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);	
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    //creazione texture
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
-    glGenerateMipmap(GL_TEXTURE_2D);
-   
-    stbi_image_free(data);
-
     ourShader.use();
     ourShader.setInt("ourTexture", 0);
 
+    // OSTACOLI
     std::vector<float> verticesBlock;
     std::vector<unsigned int> indicesBlock;
 
     for (int i = 0; i < numObstacles; i++)
     {
-        float x = obstacles[i].x;
-        float y = obstacles[i].y;
-        float w = obstacles[i].width;
-        float h = obstacles[i].height;
-
-        float left = 2.0f * x / width - 1.0f;
-        float right = 2.0f * (x + w) / width - 1.0f;
-        float top = 1.0f - 2.0f * y / height;
-        float bottom = 1.0f - 2.0f * (y + h) / height;
+        float left = obstacles[i].x;
+        float right = obstacles[i].x + obstacles[i].width;
+        float top = obstacles[i].y;
+        float bottom = obstacles[i].y + obstacles[i].height;
 
         verticesBlock.insert(verticesBlock.end(), {
             right, top, 0.0f,
@@ -156,18 +152,18 @@ int main()
             left, bottom, 0.0f,
             left, top, 0.0f
             });
-        
+
         unsigned int k = i * 4;
 
         indicesBlock.insert(indicesBlock.end(),
             {
-                k, k+1, k+3,
-                k+1, k+2, k+3
+                k, k + 1, k + 3,
+                k + 1, k + 2, k + 3
             });
 
     }
 
-    //rettangoli per le collisioni
+    // rettangoli per le collisioni
     unsigned int VAOBlock, VBOBlock, EBOBlock;
 
     glGenVertexArrays(1, &VAOBlock);
@@ -187,88 +183,17 @@ int main()
 
     glBindVertexArray(0);
 
-    //render personaggio
-    unsigned int texturePlayer;
-
-    glGenTextures(1, &texturePlayer);
-    glBindTexture(GL_TEXTURE_2D, texturePlayer); 
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    int playerWidth, playerHeight, playerChannels;
-    const char* image = selectImage();
-
-    unsigned char* dataPlayer = stbi_load(image, &playerWidth, &playerHeight, &playerChannels, 4);
-
-    if (dataPlayer == NULL) {
-        std::cout << "Failed" << std::endl;
-        glfwTerminate();
-        return -1;
-    }
-
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, playerWidth, playerHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, dataPlayer);
-    glGenerateMipmap(GL_TEXTURE_2D);
-    stbi_image_free(dataPlayer);
-
-    float w = 2.0f * player.width / width;
-    float h = 2.0f * player.height / height;
-
-    float verticesPlayer[] =
-    {
-        // Position       // Texture
-        w,    0.0f, 0.0f, 1.0f, 1.0f,
-        w,    -h,   0.0f, 1.0f, 0.0f,
-        0.0f, -h,   0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 1.0f
-    };
-
-    unsigned int indicesPlayer[] =
-    {
-        0, 1, 3,
-        1, 2, 3
-    };
-
-    unsigned int VAOPlayer, VBOPlayer, EBOPlayer;
-
-    glGenVertexArrays(1, &VAOPlayer);
-    glGenBuffers(1, &VBOPlayer);
-    glGenBuffers(1, &EBOPlayer);
-
-    glBindVertexArray(VAOPlayer);
-
-    glBindBuffer(GL_ARRAY_BUFFER, VBOPlayer);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(verticesPlayer), verticesPlayer, GL_STATIC_DRAW);
-
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBOPlayer);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indicesPlayer), indicesPlayer, GL_STATIC_DRAW);
-
-    // Position
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-        5 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0);
-
-    // Texture
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
-        5 * sizeof(float), (void*)(3 * sizeof(float)));
-    glEnableVertexAttribArray(1);
-
-    glBindVertexArray(0);
-
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);          //trasparenza del perosnaggio 
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);          //trasparenza del personaggio
 
     lastFrame = static_cast<float>(glfwGetTime());
-
-    unsigned int transformLoc =
-        glGetUniformLocation(ourShader.ID, "transform");
 
     // render loop
     // -----------
     while (!glfwWindowShouldClose(window))
     {
+        // UPDATE: input & camera
+        // ----------------------
         // Delta time
         float currentFrame = static_cast<float>(glfwGetTime());
 
@@ -276,25 +201,87 @@ int main()
         lastFrame = currentFrame;
 
         // Input
-        processInput(window, width, height);
+        processInput(window, fbWidth, fbHeight);
 
-        // Render
+        // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
+        player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
+        player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
+        
+        // meta' della porzione di mappa visibile (finestra / zoom)
+        float halfW = (fbWidth / zoom) / 2.0f;
+        float halfH = (fbHeight / zoom) / 2.0f;
+
+        // FRECCE
+        float S = 80.0f;    // lato della freccia 
+        float d = 2.0f;     // distanza dal bordo della finestra
+
+        Rect arrows[4];
+        arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
+        arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
+        arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
+        arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
+
+        // CAMBIO IMMAGINE PLAYER
+        const char* newImage = selectImage();
+
+        // CAMERA
+        if (!mapMode)
+        {
+            // modalita' normale: la camera segue il centro del player
+            camX = player.x + player.width / 2.0f;
+            camY = player.y + player.height / 2.0f;
+        }
+        else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+        {
+            // modalita' mappa: tasto sinistro tenuto premuto sopra una freccia
+            double mx, my;
+            glfwGetCursorPos(window, &mx, &my);
+
+			// conversione coordinate da finestra a framebuffer (per lo zoom della finestra)
+            int winW, winH;
+            glfwGetWindowSize(window, &winW, &winH);
+            if (winW > 0 && winH > 0)
+            {
+                mx *= (double)fbWidth / winW;
+                my *= (double)fbHeight / winH;
+            }
+
+            float step = mapCamSpeed * deltaTime;
+
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_UP])) camY -= step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_DOWN])) camY += step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_LEFT])) camX -= step;
+            if (pointInRect((float)mx, (float)my, arrows[ARROW_RIGHT])) camX += step;
+        }
+
+		// BLOCCO CAMERA (visuale non fuori dallo sfondo)
+        if (2.0f * halfW < mapWidth)
+            camX = std::min(std::max(camX, halfW), (float)mapWidth - halfW);
+        else
+            camX = mapWidth / 2.0f;     // finestra piu' larga della mappa: la centro
+
+        if (2.0f * halfH < mapHeight)
+            camY = std::min(std::max(camY, halfH), (float)mapHeight - halfH);
+        else
+            camY = mapHeight / 2.0f;    // finestra piu' alta della mappa: la centro
+
+        // WORLD (tutto ciò che sta sulla mappa)
+        // -------------------------------------
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
+        glm::mat4 projection = glm::ortho(camX - halfW, camX + halfW, camY + halfH, camY - halfH, -1.0f, 1.0f);
+
         ourShader.use();
-
-        // RENDER SFONDO
-        glm::mat4 transform = glm::mat4(1.0f);
-
-        glUniformMatrix4fv(transformLoc, 1, GL_FALSE,
-            glm::value_ptr(transform));
-
+        ourShader.setMat4("projection", projection);
+        ourShader.setMat4("view", glm::mat4(1.0f)); 
         ourShader.setInt("isBlock", 0);
 
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glBindVertexArray(VAO);
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+        // SFONDO
+        drawQuad(ourShader, VAO, textureMap, 0.0f, 0.0f, (float)mapWidth, (float)mapHeight);
+
+        // PLAYER: la texture giusta per stato/frame, presa dalla cache
+        drawQuad(ourShader, VAO, getTexture(selectImage()), player.x, player.y, player.width, player.height);
 
         /*
         // MOSTRARE BLOCCHI OSTACOLI
@@ -302,59 +289,19 @@ int main()
         glBindVertexArray(VAOBlock);
         glDrawElements(GL_TRIANGLES, indicesBlock.size(), GL_UNSIGNED_INT, 0);
         */
-        
 
-        // CAMBIO IMMAGINE PLAYER
-        const char* newImage = selectImage();
+        // HUD (ciò che resta fermo mentre la mappa scorre)
+		// -------------------------------------------------
+        glm::mat4 hudProjection = glm::ortho(0.0f, (float)fbWidth, (float)fbHeight, 0.0f, -1.0f, 1.0f);
+        ourShader.setMat4("projection", hudProjection);
 
-        if (strcmp(image, newImage) != 0)
-        {
-            image = newImage;
-
-            unsigned char* dataPlayer = stbi_load(
-                image, &playerWidth, &playerHeight,
-                &playerChannels, 4);
-
-            if (dataPlayer != NULL)
-            {
-                glBindTexture(GL_TEXTURE_2D, texturePlayer);
-
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
-                    playerWidth, playerHeight, 0,
-                    GL_RGBA, GL_UNSIGNED_BYTE, dataPlayer);
-
-                glGenerateMipmap(GL_TEXTURE_2D);
-
-                stbi_image_free(dataPlayer);
-            }
-            else
-            {
-                std::cout << "Failed to load: " << image << std::endl;
-                return -1;
-            }
+        // FRECCE MAPPA (mapMode)
+        if (mapMode) {
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_up.png"), arrows[ARROW_UP].x, arrows[ARROW_UP].y, arrows[ARROW_UP].w, arrows[ARROW_UP].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_down.png"), arrows[ARROW_DOWN].x, arrows[ARROW_DOWN].y, arrows[ARROW_DOWN].w, arrows[ARROW_DOWN].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"), arrows[ARROW_LEFT].x, arrows[ARROW_LEFT].y, arrows[ARROW_LEFT].w, arrows[ARROW_LEFT].h);
+            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), arrows[ARROW_RIGHT].x, arrows[ARROW_RIGHT].y, arrows[ARROW_RIGHT].w, arrows[ARROW_RIGHT].h);
         }
-
-
-        // TRASLAZIONE PLAYER
-        float x = 2.0f * player.x / width - 1.0f;
-        float y = 1.0f - 2.0f * player.y / height;
-
-        transform = glm::mat4(1.0f);
-
-        transform = glm::translate(transform,
-            glm::vec3(x, y, 0.0f));
-
-        glUniformMatrix4fv(transformLoc, 1, GL_FALSE,
-            glm::value_ptr(transform));
-
-
-        // RENDER PLAYER
-        ourShader.setInt("isBlock", 0);
-
-        glBindTexture(GL_TEXTURE_2D, texturePlayer);
-        glBindVertexArray(VAOPlayer);
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -366,16 +313,44 @@ int main()
     glDeleteBuffers(1, &VBO);
     glDeleteBuffers(1, &EBO);
 
+    glDeleteVertexArrays(1, &VAOBlock);
+    glDeleteBuffers(1, &VBOBlock);
+    glDeleteBuffers(1, &EBOBlock);
+
+    glDeleteTextures(1, &textureMap);
+
     // glfw: terminate, clearing all previously allocated GLFW resources.
     // ------------------------------------------------------------------
     glfwTerminate();
     return 0;
 }
 
+
+// drawQuad disegna il il quad come rettangolo con la texture data
+void drawQuad(const Shader& shader, unsigned int VAO, unsigned int texture, float x, float y, float w, float h)
+{
+    // model matrix che scala il quad a w x h e lo trasla in (x, y)
+    glm::mat4 model = glm::mat4(1.0f);
+    model = glm::translate(model, glm::vec3(x, y, 0.0f));
+    model = glm::scale(model, glm::vec3(w, h, 1.0f));
+    shader.setMat4("model", model);
+
+    // i vertici del quad sono colorati con la texture
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindVertexArray(VAO);
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+}
+
+// pointInRect: true se il punto (px, py) sta dentro il rettangolo r
+bool pointInRect(float px, float py, const Rect& r)
+{
+    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+}
+
 Rectangle getPlayerFeetHitbox(float px, float py)
 {
     Rectangle box;
-    box.x = px + (player.width - player.collisionWidth) / 2.0f; 
+    box.x = px + (player.width - player.collisionWidth) / 2.0f;
     box.y = py + (player.height - player.collisionHeight);
     box.width = player.collisionWidth;
     box.height = player.collisionHeight;
@@ -392,6 +367,21 @@ void processInput(GLFWwindow* window, int width, int height)
     float velocity = player.speed * deltaTime;
     float nextX = player.x;
     float nextY = player.y;
+
+	// TASTO M per cambiare modalità mappa
+    int M_now = (glfwGetKey(window, GLFW_KEY_M) == GLFW_PRESS);
+
+    if (M_now && !M_pressed)  
+        mapMode = !mapMode;
+    M_pressed = M_now;
+
+    // il personaggio non si muove quando si esplora la mappa
+    if (mapMode){
+        player.state = IDLE;
+        player.frame = 0;
+        animationTime = 0.0f;
+        return;
+    }
 
     if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS)
     {
@@ -460,7 +450,13 @@ void processInput(GLFWwindow* window, int width, int height)
 // ---------------------------------------------------------------------------------------------
 void framebuffer_size_callback(GLFWwindow* window, int width, int height)
 {
-    // make sure the viewport matches the new window dimensions; note that width and 
-    // height will be significantly larger than specified on retina displays.
+    // finestra ridotta a icona: dimensioni 0
+    if (width == 0 || height == 0)
+        return;
+
+    // aggiorna le globalin (finestra / zoom) 
+    fbWidth = width;
+    fbHeight = height;
+
     glViewport(0, 0, width, height);
 }

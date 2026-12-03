@@ -144,7 +144,6 @@
     <ClCompile Include="stb_image.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="camera.h" />
     <ClInclude Include="collisionsBlock.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="shader_s.h" />
@@ -153,8 +152,6 @@
   <ItemGroup>
     <None Include="shader.fs" />
     <None Include="shader.vs" />
-    <None Include="shader_light.fs" />
-    <None Include="shader_light.vs" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
