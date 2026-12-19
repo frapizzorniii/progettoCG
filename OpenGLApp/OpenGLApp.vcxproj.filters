@@ -24,6 +24,9 @@
     <ClCompile Include="glad.c">
       <Filter>File di origine</Filter>
     </ClCompile>
+    <ClCompile Include="menuStart.cpp">
+      <Filter>File di origine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="collisionsBlock.h">
@@ -41,6 +44,12 @@
     <ClInclude Include="player.h">
       <Filter>File di intestazione</Filter>
     </ClInclude>
+    <ClInclude Include="menuStart.h">
+      <Filter>File di intestazione</Filter>
+    </ClInclude>
+    <ClInclude Include="fotoMenu.vs">
+      <Filter>File di intestazione</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="shader.vs">
@@ -48,6 +57,15 @@
     </None>
     <None Include="shader.fs">
       <Filter>File di origine</Filter>
+    </None>
+    <None Include="lever.vs">
+      <Filter>File di origine</Filter>
+    </None>
+    <None Include="lever.fs">
+      <Filter>File di origine</Filter>
+    </None>
+    <None Include="fotoMenu.fs">
+      <Filter>File di intestazione</Filter>
     </None>
   </ItemGroup>
 </Project>
