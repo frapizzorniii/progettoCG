@@ -9,6 +9,8 @@
 
 #include "stb_image.h"
 
+#include"menuStart.h"
+
 #include <iostream>
 
 #include <glm/glm.hpp>
@@ -38,6 +40,10 @@ float zoom = 2.0f;
 
 float deltaTime = 0.0f;
 float lastFrame = 0.0f;
+
+bool menuStart = true;
+
+
 
 float animationTime = 0.0f;
 
@@ -205,6 +211,9 @@ int main()
 
     lastFrame = static_cast<float>(glfwGetTime());
 
+    initMenuStart();
+
+
     // render loop
     // -----------
     while (!glfwWindowShouldClose(window))
@@ -217,107 +226,124 @@ int main()
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        // Input
-        processInput(window, fbWidth, fbHeight);
-
-        // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
-        player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
-        player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
-        
-        // meta' della porzione di mappa visibile (finestra / zoom)
-        float halfW = (fbWidth / zoom) / 2.0f;
-        float halfH = (fbHeight / zoom) / 2.0f;
-
-        // FRECCE
-        float S = 80.0f;    // lato della freccia 
-        float d = 2.0f;     // distanza dal bordo della finestra
-
-        Rect arrows[4];
-        arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
-        arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
-        arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
-        arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
-
-        // CAMBIO IMMAGINE PLAYER
-        const char* newImage = selectImage();
-
-        // CAMERA
-        if (!mapMode)
+        if (menuStart)
         {
-            // modalita' normale: la camera segue il centro del player
-            camX = player.x + player.width / 2.0f;
-            camY = player.y + player.height / 2.0f;
-        }
-        else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
-        {
-            // modalita' mappa: tasto sinistro tenuto premuto sopra una freccia
-            double mx, my;
-            glfwGetCursorPos(window, &mx, &my);
+            checkExitButton(window);
+            checkLeverClick(window);
 
-			// conversione coordinate da finestra a framebuffer (per lo zoom della finestra)
-            int winW, winH;
-            glfwGetWindowSize(window, &winW, &winH);
-            if (winW > 0 && winH > 0)
-            {
-                mx *= (double)fbWidth / winW;
-                my *= (double)fbHeight / winH;
+            drawMenuStart(fbWidth, fbHeight);
+
+            if (isLeverFinished()) {
+                menuStart = false;
             }
 
-            float step = mapCamSpeed * deltaTime;
-
-            if (pointInRect((float)mx, (float)my, arrows[ARROW_UP])) camY -= step;
-            if (pointInRect((float)mx, (float)my, arrows[ARROW_DOWN])) camY += step;
-            if (pointInRect((float)mx, (float)my, arrows[ARROW_LEFT])) camX -= step;
-            if (pointInRect((float)mx, (float)my, arrows[ARROW_RIGHT])) camX += step;
         }
-
-		// BLOCCO CAMERA (visuale non fuori dallo sfondo)
-        if (2.0f * halfW < mapWidth)
-            camX = std::min(std::max(camX, halfW), (float)mapWidth - halfW);
         else
-            camX = mapWidth / 2.0f;     // finestra piu' larga della mappa: la centro
+        {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        if (2.0f * halfH < mapHeight)
-            camY = std::min(std::max(camY, halfH), (float)mapHeight - halfH);
-        else
-            camY = mapHeight / 2.0f;    // finestra piu' alta della mappa: la centro
+            processInput(window, fbWidth, fbHeight);
 
-        // WORLD (tutto ciò che sta sulla mappa)
-        // -------------------------------------
-        glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
+            // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
+            player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
+            player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
 
-        glm::mat4 projection = glm::ortho(camX - halfW, camX + halfW, camY + halfH, camY - halfH, -1.0f, 1.0f);
+            // meta' della porzione di mappa visibile (finestra / zoom)
+            float halfW = (fbWidth / zoom) / 2.0f;
+            float halfH = (fbHeight / zoom) / 2.0f;
 
-        ourShader.use();
-        ourShader.setMat4("projection", projection);
-        ourShader.setMat4("view", glm::mat4(1.0f)); 
-        ourShader.setInt("isBlock", 0);
+            // FRECCE
+            float S = 80.0f;    // lato della freccia 
+            float d = 2.0f;     // distanza dal bordo della finestra
 
-        // SFONDO
-        drawQuad(ourShader, VAO, textureMap, 0.0f, 0.0f, (float)mapWidth, (float)mapHeight);
+            Rect arrows[4];
+            arrows[ARROW_UP] = { fbWidth / 2.0f - S / 2.0f, d, S, S };
+            arrows[ARROW_DOWN] = { fbWidth / 2.0f - S / 2.0f, fbHeight - d - S, S, S };
+            arrows[ARROW_LEFT] = { d, fbHeight / 2.0f - S / 2.0f, S, S };
+            arrows[ARROW_RIGHT] = { fbWidth - d - S, fbHeight / 2.0f - S / 2.0f, S, S };
 
-        // PLAYER: la texture giusta per stato/frame, presa dalla cache
-        drawQuad(ourShader, VAO, getTexture(selectImage()), player.x, player.y, player.width, player.height);
+            // CAMBIO IMMAGINE PLAYER
+            const char* newImage = selectImage();
 
-        /*
-        // MOSTRARE BLOCCHI OSTACOLI
-        ourShader.setInt("isBlock", 1);
-        glBindVertexArray(VAOBlock);
-        glDrawElements(GL_TRIANGLES, indicesBlock.size(), GL_UNSIGNED_INT, 0);
-        */
+            // CAMERA
+            if (!mapMode)
+            {
+                // modalita' normale: la camera segue il centro del player
+                camX = player.x + player.width / 2.0f;
+                camY = player.y + player.height / 2.0f;
+            }
+            else if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
+            {
+                // modalita' mappa: tasto sinistro tenuto premuto sopra una freccia
+                double mx, my;
+                glfwGetCursorPos(window, &mx, &my);
 
-        // HUD (ciò che resta fermo mentre la mappa scorre)
-		// -------------------------------------------------
-        glm::mat4 hudProjection = glm::ortho(0.0f, (float)fbWidth, (float)fbHeight, 0.0f, -1.0f, 1.0f);
-        ourShader.setMat4("projection", hudProjection);
+                // conversione coordinate da finestra a framebuffer (per lo zoom della finestra)
+                int winW, winH;
+                glfwGetWindowSize(window, &winW, &winH);
+                if (winW > 0 && winH > 0)
+                {
+                    mx *= (double)fbWidth / winW;
+                    my *= (double)fbHeight / winH;
+                }
 
-        // FRECCE MAPPA (mapMode)
-        if (mapMode) {
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_up.png"), arrows[ARROW_UP].x, arrows[ARROW_UP].y, arrows[ARROW_UP].w, arrows[ARROW_UP].h);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_down.png"), arrows[ARROW_DOWN].x, arrows[ARROW_DOWN].y, arrows[ARROW_DOWN].w, arrows[ARROW_DOWN].h);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"), arrows[ARROW_LEFT].x, arrows[ARROW_LEFT].y, arrows[ARROW_LEFT].w, arrows[ARROW_LEFT].h);
-            drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), arrows[ARROW_RIGHT].x, arrows[ARROW_RIGHT].y, arrows[ARROW_RIGHT].w, arrows[ARROW_RIGHT].h);
+                float step = mapCamSpeed * deltaTime;
+
+                if (pointInRect((float)mx, (float)my, arrows[ARROW_UP])) camY -= step;
+                if (pointInRect((float)mx, (float)my, arrows[ARROW_DOWN])) camY += step;
+                if (pointInRect((float)mx, (float)my, arrows[ARROW_LEFT])) camX -= step;
+                if (pointInRect((float)mx, (float)my, arrows[ARROW_RIGHT])) camX += step;
+            }
+
+            // BLOCCO CAMERA (visuale non fuori dallo sfondo)
+            if (2.0f * halfW < mapWidth)
+                camX = std::min(std::max(camX, halfW), (float)mapWidth - halfW);
+            else
+                camX = mapWidth / 2.0f;     // finestra piu' larga della mappa: la centro
+
+            if (2.0f * halfH < mapHeight)
+                camY = std::min(std::max(camY, halfH), (float)mapHeight - halfH);
+            else
+                camY = mapHeight / 2.0f;    // finestra piu' alta della mappa: la centro
+
+            // WORLD (tutto ciò che sta sulla mappa)
+            // -------------------------------------
+            glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+
+            glm::mat4 projection = glm::ortho(camX - halfW, camX + halfW, camY + halfH, camY - halfH, -1.0f, 1.0f);
+
+            ourShader.use();
+            ourShader.setMat4("projection", projection);
+            ourShader.setMat4("view", glm::mat4(1.0f));
+            ourShader.setInt("isBlock", 0);
+
+            // SFONDO
+            drawQuad(ourShader, VAO, textureMap, 0.0f, 0.0f, (float)mapWidth, (float)mapHeight);
+
+            // PLAYER: la texture giusta per stato/frame, presa dalla cache
+            drawQuad(ourShader, VAO, getTexture(selectImage()), player.x, player.y, player.width, player.height);
+
+            /*
+            // MOSTRARE BLOCCHI OSTACOLI
+            ourShader.setInt("isBlock", 1);
+            glBindVertexArray(VAOBlock);
+            glDrawElements(GL_TRIANGLES, indicesBlock.size(), GL_UNSIGNED_INT, 0);
+            */
+
+            // HUD (ciò che resta fermo mentre la mappa scorre)
+            // -------------------------------------------------
+            glm::mat4 hudProjection = glm::ortho(0.0f, (float)fbWidth, (float)fbHeight, 0.0f, -1.0f, 1.0f);
+            ourShader.setMat4("projection", hudProjection);
+
+            // FRECCE MAPPA (mapMode)
+            if (mapMode) {
+                drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_up.png"), arrows[ARROW_UP].x, arrows[ARROW_UP].y, arrows[ARROW_UP].w, arrows[ARROW_UP].h);
+                drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_down.png"), arrows[ARROW_DOWN].x, arrows[ARROW_DOWN].y, arrows[ARROW_DOWN].w, arrows[ARROW_DOWN].h);
+                drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"), arrows[ARROW_LEFT].x, arrows[ARROW_LEFT].y, arrows[ARROW_LEFT].w, arrows[ARROW_LEFT].h);
+                drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), arrows[ARROW_RIGHT].x, arrows[ARROW_RIGHT].y, arrows[ARROW_RIGHT].w, arrows[ARROW_RIGHT].h);
+            }
         }
 
         glfwSwapBuffers(window);
