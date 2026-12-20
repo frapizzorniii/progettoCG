@@ -1,6 +1,7 @@
 #include "menuStart.h"
 #include "model.h"
 #include "shader_s.h"
+#include "lampadario.h"
 #include <GLFW/glfw3.h>
 
 Model* base;
@@ -128,6 +129,7 @@ void initMenuStart()
     glEnableVertexAttribArray(1);
 
     glBindVertexArray(0);
+    initLampadario();
 }
 
 void checkExitButton(GLFWwindow* window)
@@ -270,6 +272,8 @@ void drawMenuStart(int width, int height)
     leverShader->setMat4("model", leverModel);
 
     leva->Draw(*leverShader);
+
+    drawLampadario(view, projection, glm::vec3(8.0f, 5.0f, 24.0f));
 
     glDisable(GL_DEPTH_TEST);
 

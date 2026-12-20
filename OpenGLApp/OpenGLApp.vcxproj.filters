@@ -27,6 +27,9 @@
     <ClCompile Include="menuStart.cpp">
       <Filter>File di origine</Filter>
     </ClCompile>
+    <ClCompile Include="lampadario.cpp">
+      <Filter>File di origine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="collisionsBlock.h">
@@ -50,6 +53,9 @@
     <ClInclude Include="fotoMenu.vs">
       <Filter>File di intestazione</Filter>
     </ClInclude>
+    <ClInclude Include="lampadario.h">
+      <Filter>File di intestazione</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="shader.vs">
@@ -67,5 +73,7 @@
     <None Include="fotoMenu.fs">
       <Filter>File di intestazione</Filter>
     </None>
+    <None Include="lampadario.fs" />
+    <None Include="lampadario.vs" />
   </ItemGroup>
 </Project>

@@ -140,6 +140,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="glad.c" />
+    <ClCompile Include="lampadario.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="menuStart.cpp" />
     <ClCompile Include="stb_image.cpp" />
@@ -147,6 +148,7 @@
   <ItemGroup>
     <ClInclude Include="collisionsBlock.h" />
     <ClInclude Include="fotoMenu.vs" />
+    <ClInclude Include="lampadario.h" />
     <ClInclude Include="menuStart.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="shader_s.h" />
@@ -154,6 +156,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="fotoMenu.fs" />
+    <None Include="lampadario.fs" />
+    <None Include="lampadario.vs" />
     <None Include="lever.fs" />
     <None Include="lever.vs" />
     <None Include="shader.fs" />
