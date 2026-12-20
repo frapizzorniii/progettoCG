@@ -162,6 +162,7 @@
     <None Include="lever.vs" />
     <None Include="shader.fs" />
     <None Include="shader.vs" />
+    <None Include="sole.fs" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

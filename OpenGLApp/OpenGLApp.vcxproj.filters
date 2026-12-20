@@ -75,5 +75,6 @@
     </None>
     <None Include="lampadario.fs" />
     <None Include="lampadario.vs" />
+    <None Include="sole.fs" />
   </ItemGroup>
 </Project>
