@@ -1,7 +1,6 @@
 #include "menuStart.h"
 #include "model.h"
 #include "shader_s.h"
-#include "lampadario.h"
 #include "stanza.h"
 #include <GLFW/glfw3.h>
 
@@ -130,7 +129,6 @@ void initMenuStart()
     glEnableVertexAttribArray(1);
 
     glBindVertexArray(0);
-    // initLampadario();   // lampadario non usato in questa versione del menu
     initStanza();
 }
 
