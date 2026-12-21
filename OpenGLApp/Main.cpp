@@ -12,6 +12,8 @@
 #include"menuStart.h"
 
 #include <iostream>
+#include <irrKlang.h>
+#include "welcomePopup.h"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -33,7 +35,8 @@ Rectangle getPlayerFeetHitbox(float px, float py);
 // settings
 const unsigned int SCR_WIDTH = 1280;
 const unsigned int SCR_HEIGHT = 720;
-
+int mapWidth = 0;
+int mapHeight = 0;
 int fbWidth = SCR_WIDTH;
 int fbHeight = SCR_HEIGHT;
 float zoom = 2.0f;          
@@ -46,6 +49,7 @@ bool menuStart = true;
 
 
 float animationTime = 0.0f;
+float soundCooldown = 0.0f;
 
 int mapMode = false;    // 0 = normal, 1 = map
 int M_pressed = false;  // to activate map mode
@@ -55,8 +59,17 @@ float camX = 0.0f;
 float camY = 0.0f;
 float mapCamSpeed = 300.0f;
 
+// irrKlang
+irrklang::ISoundEngine* engine = nullptr;
+
+
 int main()
-{
+{   
+    // irrKlang: initialize
+    engine = irrklang::createIrrKlangDevice();
+    if (!engine)
+        return 0; // error starting up the engine
+    
     // glfw: initialize and configure
     // ------------------------------
     glfwInit();
@@ -130,7 +143,6 @@ int main()
     // load and create a TEXTURE 
     // -------------------------
     stbi_set_flip_vertically_on_load(true);
-    int mapWidth, mapHeight;
     unsigned int textureMap = loadTexture("resources/textures/sfondo_itTakesThree.png", &mapWidth, &mapHeight);
     if (textureMap == 0)
     {
@@ -209,9 +221,17 @@ int main()
     getTexture("resources/textures/player/left_2.png");
     getTexture("resources/textures/player/left_idle.png");
 
+    getTexture("resources/textures/popup_bg.png");
+
     lastFrame = static_cast<float>(glfwGetTime());
 
     initMenuStart();
+
+    if (!initPopup())
+    {
+        glfwTerminate();
+        return -1;
+    }
 
 
     // render loop
@@ -235,6 +255,13 @@ int main()
 
             if (isLeverFinished()) {
                 menuStart = false;
+                openPopup({
+                    "Benvenuto in ItTakes3!",
+                    "Muoviti nella mappa e trova i minigiochi",
+                    "Usa le freccette per muoverti",
+                    "Premi M per esplorare meglio la mappa",
+                    "[Premi X per chiudere]"
+                    });
             }
 
         }
@@ -243,11 +270,11 @@ int main()
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-            processInput(window, fbWidth, fbHeight);
-
-            // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
-            player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
-            player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
+            checkPopupClose(window);
+            if (!isPopupOpen())
+            {
+                processInput(window, mapWidth, mapHeight);
+            }
 
             // meta' della porzione di mappa visibile (finestra / zoom)
             float halfW = (fbWidth / zoom) / 2.0f;
@@ -295,6 +322,10 @@ int main()
                 if (pointInRect((float)mx, (float)my, arrows[ARROW_LEFT])) camX -= step;
                 if (pointInRect((float)mx, (float)my, arrows[ARROW_RIGHT])) camX += step;
             }
+
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            
 
             // BLOCCO CAMERA (visuale non fuori dallo sfondo)
             if (2.0f * halfW < mapWidth)
@@ -344,11 +375,24 @@ int main()
                 drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_left.png"), arrows[ARROW_LEFT].x, arrows[ARROW_LEFT].y, arrows[ARROW_LEFT].w, arrows[ARROW_LEFT].h);
                 drawQuad(ourShader, VAO, getTexture("resources/textures/arrows/arrow_right.png"), arrows[ARROW_RIGHT].x, arrows[ARROW_RIGHT].y, arrows[ARROW_RIGHT].w, arrows[ARROW_RIGHT].h);
             }
+
+            if (isPopupOpen())
+            {
+                float boxW = 600.0f;
+                float boxH = 280.0f;
+                float boxX = (fbWidth - boxW) / 2.0f;
+                float boxY = (fbHeight - boxH) / 2.0f;
+
+                drawQuad(ourShader, VAO, getTexture("resources/textures/popup_bg.png"), boxX, boxY, boxW, boxH);
+                drawPopup(fbWidth, fbHeight);
+            }
         }
 
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
+
+    engine->drop();
 
     // optional: de-allocate all resources once they've outlived their purpose:
     // ------------------------------------------------------------------------
@@ -408,6 +452,8 @@ void processInput(GLFWwindow* window, int width, int height)
         glfwSetWindowShouldClose(window, true);
 
     float velocity = player.speed * deltaTime;
+    float oldX = player.x;
+    float oldY = player.y;
     float nextX = player.x;
     float nextY = player.y;
 
@@ -417,6 +463,9 @@ void processInput(GLFWwindow* window, int width, int height)
     if (M_now && !M_pressed)  
         mapMode = !mapMode;
     M_pressed = M_now;
+
+    if (soundCooldown > 0.0f)
+        soundCooldown -= deltaTime;
 
     // il personaggio non si muove quando si esplora la mappa
     if (mapMode){
@@ -468,8 +517,23 @@ void processInput(GLFWwindow* window, int width, int height)
         player.y = nextY;
     }
 
+    // BLOCCO PLAYER (per non muoversi fuori dallo sfondo)
+    player.x = std::min(std::max(player.x, 0.0f), (float)mapWidth - player.width);
+    player.y = std::min(std::max(player.y, 0.0f), (float)mapHeight - player.height);
+
+    bool isMoving = (player.x != oldX || player.y != oldY);
     if (player.state != IDLE)
-    {
+    {   
+        if (engine && soundCooldown <= 0.0f)
+        {
+            if (isMoving)
+                engine->play2D("resources/media/footstep.wav", false);
+            else
+                engine->play2D("resources/media/collision.wav", false);
+
+            soundCooldown = 0.30f;
+        }
+
         animationTime += deltaTime;
 
         if (animationTime >= 0.15f)
@@ -482,6 +546,7 @@ void processInput(GLFWwindow* window, int width, int height)
                 player.frame = 3;
             else 
                 player.frame = 0;
+
             animationTime = 0.0f;
         }
     }

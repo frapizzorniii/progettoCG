@@ -27,6 +27,9 @@
     <ClCompile Include="menuStart.cpp">
       <Filter>File di origine</Filter>
     </ClCompile>
+    <ClCompile Include="welcomePopup.cpp">
+      <Filter>File di origine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="collisionsBlock.h">
@@ -65,6 +68,12 @@
       <Filter>File di origine</Filter>
     </None>
     <None Include="fotoMenu.fs">
+      <Filter>File di intestazione</Filter>
+    </None>
+    <None Include="text.fs">
+      <Filter>File di intestazione</Filter>
+    </None>
+    <None Include="text.vs">
       <Filter>File di intestazione</Filter>
     </None>
   </ItemGroup>
