@@ -111,7 +111,7 @@ private:
                 vector.z = mesh->mNormals[i].z;
                 vertex.Normal = vector;
             }
-            
+
             // texture coordinates
             if (mesh->mTextureCoords[0]) // does the mesh contain texture coordinates?
             {
@@ -144,7 +144,7 @@ private:
             // retrieve all indices of the face and store them in the indices vector
             for (unsigned int j = 0; j < face.mNumIndices; j++)
                 indices.push_back(face.mIndices[j]);
-        }      
+        }
 
         // process materials
         aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
@@ -168,8 +168,15 @@ private:
         std::vector<Texture> heightMaps = loadMaterialTextures(material, aiTextureType_AMBIENT, "texture_height");
         textures.insert(textures.end(), heightMaps.begin(), heightMaps.end());
 
-        // return a mesh object created from the extracted mesh data
-        return Mesh(vertices, indices, textures);
+        // return a mesh object created from the extracted mesh data (+ salva nella mesh il nome e il colore del materiale)
+        Mesh nuovaMesh(vertices, indices, textures);
+        aiString nomeMateriale;
+        material->Get(AI_MATKEY_NAME, nomeMateriale);
+        nuovaMesh.nomeMateriale = nomeMateriale.C_Str();
+        aiColor3D kd(0.8f, 0.8f, 0.8f);
+        material->Get(AI_MATKEY_COLOR_DIFFUSE, kd);
+        nuovaMesh.coloreDiffuse = glm::vec3(kd.r, kd.g, kd.b);
+        return nuovaMesh;
     }
 
     // checks all material textures of a given type and loads the textures if they're not loaded yet.
@@ -215,7 +222,7 @@ unsigned int TextureFromFile(const char* path, const string& directory, bool gam
     glGenTextures(1, &textureID);
 
     int width, height, nrComponents;
-    
+
     unsigned char* data = stbi_load(filename.c_str(), &width, &height, &nrComponents, 4);
     nrComponents = 4;
 

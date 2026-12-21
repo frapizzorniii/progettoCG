@@ -15,7 +15,7 @@ void main()
 {
     vec3 base = texture(texture_diffuse1, TexCoords).rgb;
 
-    // bordo piu' luminoso: dove la superficie e' di taglio rispetto alla camera
+    // bordo piu' luminoso
     vec3 norm = normalize(Normal);
     vec3 viewDir = normalize(viewPos - FragPos);
     float bordo = pow(1.0 - max(dot(norm, viewDir), 0.0), 2.0);
