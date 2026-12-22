@@ -30,6 +30,9 @@
     <ClCompile Include="stanza.cpp">
       <Filter>File di origine</Filter>
     </ClCompile>
+    <ClCompile Include="welcomePopup.cpp">
+      <Filter>File di origine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="collisionsBlock.h">
@@ -76,5 +79,11 @@
     <None Include="sorgente.fs" />
     <None Include="stanza.fs" />
     <None Include="stanza.vs" />
+    <None Include="text.fs">
+      <Filter>File di intestazione</Filter>
+    </None>
+    <None Include="text.vs">
+      <Filter>File di intestazione</Filter>
+    </None>
   </ItemGroup>
 </Project>

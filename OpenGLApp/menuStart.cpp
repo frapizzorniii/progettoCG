@@ -3,11 +3,14 @@
 #include "shader_s.h"
 #include "stanza.h"
 #include <GLFW/glfw3.h>
+#include <irrKlang.h>
 
 Model* base;
 Model* leva;
 Shader* leverShader;
 Shader* menuShader;
+
+extern irrklang::ISoundEngine* engine;
 
 unsigned int titleTexture;
 unsigned int titleVAO, titleVBO;
@@ -194,6 +197,10 @@ void checkLeverClick(GLFWwindow* window)
         {
             leverAnimating = true;
             leverStartTime = glfwGetTime();
+            if (engine)
+            {
+                engine->play2D("resources/media/lever.wav", false);
+            }
         }
     }
 }

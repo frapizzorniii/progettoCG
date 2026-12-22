@@ -110,13 +110,13 @@
 			<SDLCheck>true</SDLCheck>
 			<PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
 			<ConformanceMode>true</ConformanceMode>
-			<AdditionalIncludeDirectories>..\..\glm-master;..\..\glad\include;..\..\glfw-3.3.8.bin.WIN64\include;$(ProjectDir)Assimp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\..\glm-master;..\..\glad\include;..\..\glfw-3.3.8.bin.WIN64\include;$(ProjectDir)Assimp\include;$(ProjectDir)irrKlang-64bit-1.6.0\include;$(ProjectDir)freetype-2.13.2\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
 		</ClCompile>
 		<Link>
 			<SubSystem>Console</SubSystem>
 			<GenerateDebugInformation>true</GenerateDebugInformation>
-			<AdditionalLibraryDirectories>$(ProjectDir)Assimp\lib\x64;..\..\glfw-3.3.8.bin.WIN64\lib-vc2022;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-			<AdditionalDependencies>glfw3.lib;assimp-vc143-mt.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)Assimp\lib\x64;..\..\glfw-3.3.8.bin.WIN64\lib-vc2022;$(ProjectDir)irrKlang-64bit-1.6.0\lib\Winx64-visualStudio;$(ProjectDir)freetype-2.13.2\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>glfw3.lib;assimp-vc145-mt.lib;irrKlang.lib;freetype.lib;%(AdditionalDependencies)</AdditionalDependencies>
 		</Link>
 	</ItemDefinitionGroup>
 	<ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -144,6 +144,7 @@
 		<ClCompile Include="menuStart.cpp" />
 		<ClCompile Include="stanza.cpp" />
 		<ClCompile Include="stb_image.cpp" />
+    <ClCompile Include="welcomePopup.cpp" />
 	</ItemGroup>
 	<ItemGroup>
 		<ClInclude Include="collisionsBlock.h" />
@@ -163,6 +164,8 @@
 		<None Include="shader.vs" />
 		<None Include="stanza.fs" />
 		<None Include="stanza.vs" />
+    <None Include="text.fs" />
+    <None Include="text.vs" />
 	</ItemGroup>
 	<Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 	<ImportGroup Label="ExtensionTargets">
