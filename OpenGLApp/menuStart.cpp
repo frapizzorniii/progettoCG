@@ -1,6 +1,7 @@
 #include "menuStart.h"
 #include "model.h"
 #include "shader_s.h"
+#include "stanza.h"
 #include <GLFW/glfw3.h>
 #include <irrKlang.h>
 
@@ -67,17 +68,17 @@ void initMenuStart()
     glBindVertexArray(0);
 
     scrittaTexture = TextureFromFile(
-        "testo.png", "resources/textures"
+        "testo_chiaro.png", "resources/textures"
     );
 
     float scrittaVertices[] = {
-        -0.95f, 0.16f,    0.0f, 1.0f,
-        -0.95f, 0.04f,    0.0f, 0.0f,
-        -0.15f, 0.04f,    1.0f, 0.0f,
+        -0.42f, 0.88f,    0.0f, 1.0f,
+        -0.42f, 0.80f,    0.0f, 0.0f,
+         0.42f, 0.80f,    1.0f, 0.0f,
 
-        -0.95f, 0.16f,    0.0f, 1.0f,
-        -0.15f, 0.04f,    1.0f, 0.0f,
-        -0.15f, 0.16f,    1.0f, 1.0f
+        -0.42f, 0.88f,    0.0f, 1.0f,
+         0.42f, 0.80f,    1.0f, 0.0f,
+         0.42f, 0.88f,    1.0f, 1.0f
     };
 
     glGenVertexArrays(1, &scrittaVAO);
@@ -100,16 +101,16 @@ void initMenuStart()
 
     glBindVertexArray(0);
 
-    exitTexture = TextureFromFile("exit.png", "resources/textures");
+    exitTexture = TextureFromFile("exit_chiaro.png", "resources/textures");
 
     float exitVertices[] = {
-        -0.70f, -0.70f, 0.0f, 1.0f,
-        -0.70f, -0.90f, 0.0f, 0.0f,
-        -0.40f, -0.90f, 1.0f, 0.0f,
+        -0.11f, -0.83f, 0.0f, 1.0f,
+        -0.11f, -0.95f, 0.0f, 0.0f,
+         0.11f, -0.95f, 1.0f, 0.0f,
 
-        -0.70f, -0.70f, 0.0f, 1.0f,
-        -0.40f, -0.90f, 1.0f, 0.0f,
-        -0.40f, -0.70f, 1.0f, 1.0f
+        -0.11f, -0.83f, 0.0f, 1.0f,
+         0.11f, -0.95f, 1.0f, 0.0f,
+         0.11f, -0.83f, 1.0f, 1.0f
     };
 
     glGenVertexArrays(1, &exitVAO);
@@ -131,6 +132,7 @@ void initMenuStart()
     glEnableVertexAttribArray(1);
 
     glBindVertexArray(0);
+    initStanza();
 }
 
 void checkExitButton(GLFWwindow* window)
@@ -156,8 +158,8 @@ void checkExitButton(GLFWwindow* window)
     float x = 2.0f * mouseX / width - 1.0f;
     float y = 1.0f - 2.0f * mouseY / height;
 
-    if (x >= -0.70f && x <= -0.40f &&
-        y >= -0.90f && y <= -0.70f)
+    if (x >= -0.11f && x <= 0.11f &&
+        y >= -0.95f && y <= -0.83f)
     {
         if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT)
             == GLFW_PRESS)
@@ -186,8 +188,8 @@ void checkLeverClick(GLFWwindow* window)
     float x = 2.0f * mouseX / width - 1.0f;
     float y = 1.0f - 2.0f * mouseY / height;
 
-    if (x >= -0.75f && x <= -0.30f &&
-        y >= -0.65f && y <= 0.0f)
+    if (x >= -0.72f && x <= -0.44f &&
+        y >= -0.46f && y <= 0.27f)
     {
         if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT)
             == GLFW_PRESS &&
@@ -225,7 +227,7 @@ void drawMenuStart(int width, int height)
     updateLever();
     glEnable(GL_DEPTH_TEST);
 
-    glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+    glClearColor(0.049f, 0.056f, 0.091f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     leverShader->use();
@@ -234,19 +236,21 @@ void drawMenuStart(int width, int height)
 
     glm::mat4 model = glm::mat4(1.0f);
 
-    model = glm::translate(model, glm::vec3(-12.5f, -6.0f, 0.0f));
+    model = glm::translate(model, glm::vec3(-4.4f, 0.0f, 0.6f));
 
-    model = glm::rotate(model, glm::radians(55.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-    
+    model = glm::rotate(model, glm::radians(35.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    model = glm::scale(model, glm::vec3(0.415f));
+    model = glm::translate(model, glm::vec3(0.0f, 0.1f, 0.0f));
+
 
     glm::mat4 view = glm::lookAt(
-        glm::vec3(8.0f, 5.0f, 24.0f),
-        glm::vec3(0.0f, 1.5f, 0.0f),
+        glm::vec3(0.0f, 3.2f, 12.0f),
+        glm::vec3(0.0f, 1.4f, -1.0f),
         glm::vec3(0.0f, 1.0f, 0.0f)
     );
 
     glm::mat4 projection = glm::perspective(
-        glm::radians(45.0f),
+        glm::radians(40.0f),
         (float)width / height,
         0.1f, 100.0f
     );
@@ -278,6 +282,8 @@ void drawMenuStart(int width, int height)
 
     leva->Draw(*leverShader);
 
+    drawStanza(view, projection, glm::vec3(0.0f, 3.2f, 12.0f));
+
     glDisable(GL_DEPTH_TEST);
 
     menuShader->use();
@@ -289,10 +295,6 @@ void drawMenuStart(int width, int height)
 
     glActiveTexture(GL_TEXTURE0);
     menuShader->setInt("menuTexture", 0);
-
-    glBindTexture(GL_TEXTURE_2D, titleTexture);
-    glBindVertexArray(titleVAO);
-    glDrawArrays(GL_TRIANGLES, 0, 6);
 
     glBindTexture(GL_TEXTURE_2D, scrittaTexture);
     glBindVertexArray(scrittaVAO);
